@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traço &amp; Salto — Designer Local-First v3</title>
+  <style>
+    :root {
+      --bg: #0e1117;
+      --panel: #161b25;
+      --panel-2: #1e2532;
+      --panel-3: #252e3d;
+      --border: #2c3648;
+      --border-soft: #222b3a;
+      --text: #e6ebf2;
+      --muted: #93a0b5;
+      --accent: #4ea8de;
+      --accent-strong: #6dbbe8;
+      --ok: #52b788;
+      --warn: #f4a261;
+      --danger: #f87171;
+      --lab: #c084fc;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+      background: var(--bg); color: var(--text); overflow: hidden;
+    }
+    button, select, input[type="number"], input[type="text"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 8px; font-size: 12px;
+    }
+    button { cursor: pointer; font-weight: 500; transition: background .12s, border-color .12s, opacity .12s; }
+    button:hover:not(:disabled) { background: var(--panel-3); border-color: #43516b; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    select { cursor: pointer; max-width: 100%; }
+    input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button.primary { background: var(--accent); color: #07121b; border-color: var(--accent); font-weight: 700; }
+    button.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+    button.promote { background: rgba(82, 183, 136, .15); color: var(--ok); border-color: rgba(82, 183, 136, .65); font-weight: 600; }
+    button.promote:hover:not(:disabled) { background: rgba(82, 183, 136, .26); border-color: var(--ok); }
+    button.active { outline: 2px solid var(--accent); }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; row-gap: 6px;
+    }
+    .brand, .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .logo { letter-spacing: .08em; font-size: 13px; white-space: nowrap; }
+    .brand-sub { font-size: 10px; color: var(--muted); white-space: nowrap; margin-right: 4px; }
+    .test-controls {
+      display: flex; align-items: center; gap: 5px; padding: 3px 6px;
+      background: rgba(78, 168, 222, .10); border: 1px solid rgba(78, 168, 222, .45); border-radius: 8px;
+    }
+    .test-label { font-size: 10px; color: var(--accent-strong); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+
+    .workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr) 272px; min-height: 0; overflow: hidden; }
+    aside.left, aside.right {
+      background: var(--panel); padding: 10px; overflow-y: auto; min-height: 0;
+      scrollbar-width: thin; scrollbar-color: var(--panel-3) transparent;
+    }
+    aside.left { border-right: 1px solid var(--border); }
+    aside.right { border-left: 1px solid var(--border); }
+
+    h3 {
+      margin: 14px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em;
+      color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    h3:first-child { margin-top: 0; }
+    .h3-info { font-size: 10px; color: #6e7c93; font-weight: 500; letter-spacing: 0; }
+    .pkg-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 7px; margin-bottom: 4px; }
+    .pkg-box select { width: 100%; }
+    .pkg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+    .item-list { display: flex; flex-direction: column; gap: 4px; }
+    .list-item {
+      padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex;
+      justify-content: space-between; align-items: center; gap: 6px; font-size: 12px;
+      background: var(--panel-2); border: 1px solid transparent; min-width: 0;
+    }
+    .list-item:hover { border-color: #3b4860; }
+    .list-item.selected { border-color: var(--accent); background: #243247; }
+    .item-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .badge { font-size: 10px; padding: 1px 6px; border-radius: 99px; flex-shrink: 0; font-weight: 600; line-height: 1.5; }
+    .badge.ok { background: rgba(82, 183, 136, .18); color: var(--ok); }
+    .badge.warn { background: rgba(244, 162, 97, .2); color: var(--warn); }
+    .badge.lab { background: rgba(192, 132, 252, .2); color: var(--lab); }
+    .badge.neutral { background: rgba(147, 160, 181, .16); color: var(--muted); }
+    .full-btn { width: 100%; margin-top: 5px; }
+    .btn-row { display: flex; gap: 4px; margin-top: 5px; }
+    .btn-row button { flex: 1; }
+
+    main.center { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0; min-height: 0; overflow: hidden; }
+    .level-bar, .brushes {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--panel);
+      padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .level-bar label { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+    .level-bar select { font-size: 12px; }
+    .level-bar .dims { font-size: 11px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .canvas-wrap {
+      position: relative; flex: 1; min-height: 0; background: radial-gradient(circle at 50% 45%, #121a28, #0a0d13 72%);
+      border: 1px solid var(--border); border-radius: 8px; overflow: auto; display: flex; padding: 10px;
+      scrollbar-width: thin; scrollbar-color: var(--panel-3) transparent;
+    }
+    .canvas-wrap.playing { overflow: hidden; }
+    #viewCanvas { display: block; margin: auto; background: #0f141d; border-radius: 4px; flex-shrink: 0; }
+    #viewCanvas.edit { cursor: crosshair; touch-action: none; max-width: 100%; height: auto; box-shadow: 0 0 0 1px #1f2939, 0 10px 30px rgba(0, 0, 0, .35); }
+    #viewCanvas.play { width: auto; height: auto; max-width: 100%; max-height: 100%; cursor: default; box-shadow: 0 0 0 1px #2a3a52, 0 14px 36px rgba(0, 0, 0, .45); }
+    #viewCanvas:focus { outline: none; }
+    .preset-panel { margin: auto; width: 100%; max-width: 580px; }
+    .preset-editor { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .pe-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 2px; }
+    .pe-head h2 { margin: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+    .field { margin-bottom: 12px; }
+    .field > label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .field input[type="text"], .field input[type="number"], .field select { width: 100%; }
+    .range-row { display: flex; align-items: center; gap: 9px; }
+    .range-row input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 0; }
+    .range-val {
+      min-width: 58px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums;
+      color: var(--text); background: var(--panel); border: 1px solid var(--border-soft); border-radius: 5px; padding: 3px 6px;
+    }
+    .check-row { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text); cursor: pointer; }
+    .check-row input { accent-color: var(--accent); width: 15px; height: 15px; }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .preset-editor .hint { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+
+    .brushes { justify-content: flex-start; }
+    .brush-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .brush-group-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 2px; }
+    .brush-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 3px; }
+    .brush-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; }
+    .brush-btn.active { background: #243247; border-color: var(--accent); }
+    .brush-swatch { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .28); flex-shrink: 0; }
+    .brush-key { font-family: ui-monospace, Consolas, monospace; font-weight: 700; font-size: 11px; }
+    .brush-name { font-size: 11px; color: var(--muted); }
+
+    aside.right .field { margin-bottom: 11px; }
+    aside.right .field input { width: 100%; }
+    .card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; background: var(--panel-2); margin-bottom: 6px; }
+    .card.ok-card { border-color: rgba(82, 183, 136, .45); background: rgba(82, 183, 136, .07); }
+    .card.warn-card { border-color: rgba(244, 162, 97, .55); background: rgba(244, 162, 97, .08); }
+    .card-title { font-size: 11.5px; font-weight: 650; margin-bottom: 4px; }
+    .ok-card .card-title { color: var(--ok); }
+    .warn-card .card-title { color: var(--warn); }
+    .issues { margin: 4px 0 0; padding-left: 16px; font-size: 11px; color: #ffd2b0; line-height: 1.45; }
+    .meta-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 9px; font-size: 11px; align-items: baseline; }
+    .meta-grid > span { color: var(--muted); }
+    .meta-grid code, .hint code { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: #cfe3f5; overflow-wrap: anywhere; }
+    .counts { display: flex; flex-direction: column; gap: 4px; }
+    .count-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 7px; font-size: 11.5px; background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 6px; padding: 4px 7px; }
+    .count-row strong { font-variant-numeric: tabular-nums; font-size: 12px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .25); display: inline-block; }
+    .backup-box { background: var(--panel-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 7px 8px; }
+    .backup-box.has-backup { border-color: rgba(82, 183, 136, .5); background: rgba(82, 183, 136, .07); }
+
+    footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 5px 12px; font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--border);
+    }
+    #statusText { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .shortcuts { text-align: right; }
+    .hidden { display: none !important; }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 220px minmax(0, 1fr) 235px; }
+      .brand-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong class="logo">TRAÇO &amp; SALTO</strong>
+      <span class="brand-sub">Designer 16:9 · v3</span>
+      <select id="projectSelect" title="Projeto ativo" aria-label="Projeto ativo"></select>
+      <button id="btnNewProject" title="Criar novo projeto 16:9">+ Projeto</button>
+    </div>
+    <div class="toolbar">
+      <button id="btnUndo" title="Desfazer (Ctrl+Z)">↶ Undo</button>
+      <button id="btnExport" title="Exportar pacote ativo em JSON v1.0">Exportar JSON v1.0</button>
+      <button id="btnImport" title="Importar pacote JSON v1.0 (direto ou envelope)">Importar</button>
+      <input id="fileInput" type="file" accept=".json,application/json" class="hidden" />
+      <button id="btnResetDemo" title="Restaurar dados demo iniciais">Reset Demo</button>
+      <div id="testControls" class="test-controls hidden">
+        <label class="test-label" for="testPresetSelect">Preset no teste</label>
+        <select id="testPresetSelect" title="Override temporário: não altera o playerPreset oficial da fase"></select>
+        <button id="btnRestartPlay" title="Reiniciar sandbox (R)">↻ Reiniciar</button>
+      </div>
+      <button id="btnPlay" class="primary" title="Alternar TESTAR / EDITAR (ESC)">▶ TESTAR</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="left">
+      <h3>Pacote ativo <span id="pkgRoleBadge" class="badge ok">main</span></h3>
+      <div class="pkg-box">
+        <select id="pkgSelect" title="Pacote do projeto" aria-label="Pacote ativo"></select>
+        <div class="pkg-actions">
+          <button id="btnClonePkg" title="Clonar pacote ativo como lab">Clonar Lab</button>
+          <button id="btnPromotePkg" class="promote" title="Promover pacote lab para estavel (guarda backup em memória)">Promover →</button>
+        </div>
+      </div>
+
+      <h3>Fases <span id="levelsCount" class="h3-info"></span></h3>
+      <div id="levelsList" class="item-list"></div>
+      <button id="btnAddLevel" class="full-btn" title="Adicionar nova fase">+ Nova Fase</button>
+
+      <h3>Presets de Personagens <span id="playersCount" class="h3-info"></span></h3>
+      <div id="playersList" class="item-list"></div>
+      <div class="btn-row">
+        <button id="btnAddPlayer" title="Novo preset de personagem">+ Novo</button>
+        <button id="btnClonePlayer" title="Clonar preset de personagem selecionado">Clonar</button>
+      </div>
+
+      <h3>Presets de Inimigos <span id="enemiesCount" class="h3-info"></span></h3>
+      <div id="enemiesList" class="item-list"></div>
+      <div class="btn-row">
+        <button id="btnAddEnemy" title="Novo preset de inimigo">+ Novo</button>
+        <button id="btnCloneEnemy" title="Clonar preset de inimigo selecionado">Clonar</button>
+      </div>
+    </aside>
+
+    <main class="center">
+      <div id="levelBar" class="level-bar">
+        <label>Câmera
+          <select id="camMode" title="Modo de câmera no sandbox">
+            <option value="follow">follow</option>
+            <option value="fixed">fixed</option>
+            <option value="auto">auto</option>
+          </select>
+        </label>
+        <label>playerPreset
+          <select id="playerRef" title="Preset de personagem referenciado pela fase"></select>
+        </label>
+        <button id="btnAddCol" title="Adicionar 8 colunas à direita">+8 Col</button>
+        <button id="btnRemCol" title="Remover 8 colunas da direita (mínimo 16)">-8 Col</button>
+        <span id="gridDims" class="dims"></span>
+      </div>
+
+      <div id="canvasWrap" class="canvas-wrap">
+        <canvas id="viewCanvas" tabindex="0" width="800" height="450" aria-label="Canvas da fase / sandbox"></canvas>
+        <div id="presetPanel" class="preset-panel hidden"></div>
+      </div>
+
+      <div id="brushesBar" class="brushes"></div>
+    </main>
+
+    <aside class="right" id="inspector"></aside>
+  </div>
+
+  <footer>
+    <span id="statusText">Auto-save ativo</span>
+    <span id="shortcutsText" class="shortcuts"></span>
+  </footer>
+
+  <script>
+    "use strict";
+
+    // =====================================================================
+    // 1) STORAGE & MIGRAÇÃO
+    // =====================================================================
+    const STORAGE_KEY = "traco_salto_designer_v3";
+    const SCHEMA_VERSION = "1.0";
+    const LEGACY_KEYS = ["traco_salto_projects_v2_2"];
+    const TILE = 32;
+    const VIEW_W = 800;
+    const VIEW_H = 450;
+    const TILE_CHARS = "#PG.~?X=S";
+    const CAMERA_MODES = ["follow", "fixed", "auto"];
+    const ENEMY_FALLBACK_ID = "fantasma-x";
+
+    const cloneDeep = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const timeNow = () => new Date().toLocaleTimeString("pt-BR", { hour12: false });
+    const isNonEmptyString = (v) => typeof v === "string" && v.trim().length > 0;
+    const finiteNum = (v, fallback) => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+    function uniqueId(base, existing) {
+      const taken = existing instanceof Set ? existing : new Set(Object.keys(existing || {}));
+      const root = isNonEmptyString(base) ? base : "id";
+      let candidate = root;
+      let n = 2;
+      while (taken.has(candidate)) candidate = `${root}-${n++}`;
+      return candidate;
+    }
+
+    function makeGrid(rows, cols, buildFn) {
+      const g = Array.from({ length: rows }, () => Array(cols).fill("."));
+      if (typeof buildFn === "function") buildFn(g, rows, cols);
+      return g;
+    }
+
+    function normalizeGrid(rawGrid, rowsHint, colsHint) {
+      let rows = Number.isInteger(rowsHint) && rowsHint > 0 ? rowsHint : 14;
+      let cols = Number.isInteger(colsHint) && colsHint > 0 ? colsHint : 32;
+      if (Array.isArray(rawGrid) && rawGrid.length) {
+        rows = rawGrid.length;
+        let maxLen = 0;
+        for (const row of rawGrid) {
+          if (Array.isArray(row)) maxLen = Math.max(maxLen, row.length);
+          else if (typeof row === "string") maxLen = Math.max(maxLen, row.length);
+        }
+        if (maxLen > 0) cols = maxLen;
+        const grid = [];
+        for (let r = 0; r < rows; r++) {
+          const src = rawGrid[r];
+          const row = [];
+          for (let c = 0; c < cols; c++) {
+            let ch = ".";
+            if (Array.isArray(src)) ch = src[c];
+            else if (typeof src === "string") ch = src[c];
+            row.push(typeof ch === "string" && TILE_CHARS.includes(ch) ? ch : ".");
+          }
+          grid.push(row);
+        }
+        return { rows, cols, grid };
+      }
+      const grid = makeGrid(rows, cols, (g, R, C) => {
+        for (let c = 0; c < C; c++) g[R - 1][c] = "#";
+        if (R >= 2 && C >= 4) { g[R - 2][2] = "P"; g[R - 2][C - 3] = "G"; }
+      });
+      return { rows, cols, grid };
+    }
+
+    function normalizeLevel(raw, index) {
+      raw = raw && typeof raw === "object" ? raw : {};
+      const dims = normalizeGrid(raw.grid, Number.isInteger(raw.rows) ? raw.rows : undefined, Number.isInteger(raw.cols) ? raw.cols : undefined);
+      const id = isNonEmptyString(raw.id) ? raw.id.trim() : `fase-${pad2(index + 1)}`;
+      const title = typeof raw.title === "string" && raw.title.trim() ? raw.title : `Fase ${pad2(index + 1)}`;
+      return {
+        id,
+        title,
+        camera: CAMERA_MODES.includes(raw.camera) ? raw.camera : "follow",
+        playerPreset: typeof raw.playerPreset === "string" ? raw.playerPreset : "",
+        rows: dims.rows,
+        cols: dims.cols,
+        grid: dims.grid
+      };
+    }
+
+    function normalizePlayerPreset(raw, key) {
+      raw = raw && typeof raw === "object" ? raw : {};
+      const id = isNonEmptyString(key) ? key : (isNonEmptyString(raw.id) ? raw.id : "boneco-base");
+      return {
+        id,
+        name: isNonEmptyString(raw.name) ? raw.name : id,
+        speed: Math.max(1, finiteNum(raw.speed, 220)),
+        jump: Math.max(1, finiteNum(raw.jump, 470)),
+        airJumps: Math.max(0, Math.round(finiteNum(raw.airJumps, 0))),
+        glide: Boolean(raw.glide),
+        friction: clamp(finiteNum(raw.friction, 0.82), 0.1, 1),
+        iceFriction: clamp(finiteNum(raw.iceFriction, 0.97), 0.1, 1)
+      };
+    }
+
+    function normalizeEnemyPreset(raw, key) {
+      raw = raw && typeof raw === "object" ? raw : {};
+      const id = isNonEmptyString(key) ? key : (isNonEmptyString(raw.id) ? raw.id : ENEMY_FALLBACK_ID);
+      return {
+        id,
+        name: isNonEmptyString(raw.name) ? raw.name : id,
+        speed: Math.max(1, finiteNum(raw.speed, 95)),
+        despawnOffscreen: raw.despawnOffscreen === undefined ? true : Boolean(raw.despawnOffscreen)
+      };
+    }
+
+    function entriesOf(obj) {
+      if (Array.isArray(obj)) return obj.map((item) => [item && item.id ? String(item.id) : "", item]);
+      if (obj && typeof obj === "object") return Object.entries(obj);
+      return [];
+    }
+
+    function normalizePlayers(rawPlayers) {
+      const out = {};
+      for (const [key, val] of entriesOf(rawPlayers)) {
+        if (!val || typeof val !== "object") continue;
+        let id = isNonEmptyString(key) ? key : (isNonEmptyString(val.id) ? val.id : "");
+        if (!id) continue;
+        id = uniqueId(id, out);
+        out[id] = normalizePlayerPreset(val, id);
+      }
+      if (!Object.keys(out).length) {
+        const p = normalizePlayerPreset({}, "boneco-base");
+        out[p.id] = p;
+      }
+      return out;
+    }
+
+    function normalizeEnemies(rawEnemies) {
+      const out = {};
+      for (const [key, val] of entriesOf(rawEnemies)) {
+        if (!val || typeof val !== "object") continue;
+        let id = isNonEmptyString(key) ? key : (isNonEmptyString(val.id) ? val.id : "");
+        if (!id) continue;
+        id = uniqueId(id, out);
+        out[id] = normalizeEnemyPreset(val, id);
+      }
+      if (!Object.keys(out).length) {
+        const e = normalizeEnemyPreset({}, ENEMY_FALLBACK_ID);
+        out[e.id] = e;
+      }
+      return out;
+    }
+
+    function makeStarterLevel(id, title, playerPreset, rows = 14, cols = 32) {
+      rows = Math.max(6, Math.round(finiteNum(rows, 14)));
+      cols = Math.max(16, Math.round(finiteNum(cols, 32)));
+      const grid = makeGrid(rows, cols, (g, R, C) => {
+        for (let c = 0; c < C; c++) g[R - 1][c] = "#";
+        const pRow = R - 2;
+        g[pRow][2] = "P";
+        g[pRow][C - 4] = "G";
+        if (R >= 6) {
+          const a = Math.min(8, C - 5), b = Math.min(11, C - 6);
+          for (let c = a; c <= b; c++) g[R - 4][c] = "#";
+        }
+        if (R >= 8) g[R - 5][Math.min(9, C - 7)] = "S";
+        if (R >= 7) g[R - 5][Math.max(4, C - 10)] = "?";
+      });
+      return {
+        id: id || "fase-01",
+        title: title || "Fase 01 - Início",
+        camera: "follow",
+        playerPreset: playerPreset || "",
+        rows,
+        cols,
+        grid
+      };
+    }
+
+    function normalizePackage(raw, fallbackId, fallbackRole) {
+      raw = raw && typeof raw === "object" ? raw : {};
+      const id = isNonEmptyString(raw.id) ? raw.id.trim() : (isNonEmptyString(fallbackId) ? fallbackId : "estavel");
+      const role = raw.role === "lab" ? "lab" : (raw.role === "main" ? "main" : (fallbackRole === "lab" ? "lab" : "main"));
+      const parentPackageId = isNonEmptyString(raw.parentPackageId) ? raw.parentPackageId.trim() : null;
+      const updatedAt = typeof raw.updatedAt === "string" && raw.updatedAt ? raw.updatedAt : todayStr();
+      const rawPresets = raw.presets && typeof raw.presets === "object" ? raw.presets : {};
+      const players = normalizePlayers(rawPresets.players);
+      const enemies = normalizeEnemies(rawPresets.enemies);
+      const firstPlayerId = Object.keys(players)[0];
+      const levels = [];
+      const usedLevelIds = new Set();
+      const rawLevels = Array.isArray(raw.levels) ? raw.levels : [];
+      rawLevels.forEach((rawLevel, index) => {
+        const lvl = normalizeLevel(rawLevel, index);
+        const lid = uniqueId(lvl.id, usedLevelIds);
+        usedLevelIds.add(lid);
+        lvl.id = lid;
+        levels.push(lvl);
+      });
+      if (!levels.length) levels.push(makeStarterLevel("fase-01", "Fase 01 - Início", firstPlayerId, 14, 32));
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        id,
+        role,
+        parentPackageId,
+        updatedAt,
+        presets: { players, enemies },
+        levels
+      };
+    }
+
+    function normalizeProject(raw, fallbackId) {
+      raw = raw && typeof raw === "object" ? raw : {};
+      const projectId = isNonEmptyString(raw.projectId) ? raw.projectId.trim() : (isNonEmptyString(fallbackId) ? fallbackId : "projeto");
+      const name = isNonEmptyString(raw.name) ? raw.name : "Projeto 16:9";
+      const packages = {};
+      const rawPackages = raw.packages && typeof raw.packages === "object" ? raw.packages : {};
+      for (const [key, val] of Object.entries(rawPackages)) {
+        if (!val || typeof val !== "object") continue;
+        const pkg = normalizePackage(val, key, key === "estavel" ? "main" : undefined);
+        let pid = pkg.id;
+        if (packages[pid]) { pid = uniqueId(pid, packages); pkg.id = pid; }
+        packages[pid] = pkg;
+      }
+      if (!Object.keys(packages).length) {
+        packages.estavel = normalizePackage({ id: "estavel", role: "main" }, "estavel", "main");
+      }
+      const activePackageId = typeof raw.activePackageId === "string" && packages[raw.activePackageId]
+        ? raw.activePackageId
+        : (packages.estavel ? "estavel" : Object.keys(packages)[0]);
+      return { projectId, name, aspectRatio: "16:9", activePackageId, packages };
+    }
+
+    function normalizeStore(raw) {
+      const src = raw && typeof raw === "object" ? raw : {};
+      const rawProjects = src.projects && typeof src.projects === "object" ? src.projects : {};
+      const projects = {};
+      for (const [key, val] of Object.entries(rawProjects)) {
+        if (!val || typeof val !== "object") continue;
+        const prj = normalizeProject(val, key);
+        let pid = prj.projectId;
+        if (projects[pid]) { pid = uniqueId(pid, projects); prj.projectId = pid; }
+        projects[pid] = prj;
+      }
+      if (!Object.keys(projects).length) return buildDefaultStore();
+      const activeProjectId = typeof src.activeProjectId === "string" && projects[src.activeProjectId]
+        ? src.activeProjectId
+        : Object.keys(projects)[0];
+      return { activeProjectId, projects };
+    }
+
+    function createDefaultStore() {
+      const date = todayStr();
+
+      const fase1 = makeGrid(14, 40, (g) => {
+        for (let x = 0; x < 40; x++) {
+          g[13][x] = "#";
+          g[12][x] = (x >= 22 && x <= 28) ? "=" : "#";
+        }
+        g[12][16] = "."; g[12][17] = ".";
+        g[11][2] = "P";
+        g[11][8] = "~"; g[10][8] = "~";
+        g[9][12] = "?";
+        g[8][13] = "S";
+        g[11][18] = "S";
+        g[11][20] = "X";
+        g[10][25] = "S";
+        g[10][31] = "#"; g[9][31] = "S";
+        g[11][36] = "G";
+      });
+
+      const fase2 = makeGrid(14, 44, (g) => {
+        for (let x = 0; x < 44; x++) {
+          g[13][x] = ((x >= 6 && x <= 14) || (x >= 28 && x <= 34)) ? "=" : "#";
+        }
+        for (let x = 18; x <= 24; x++) g[10][x] = "=";
+        g[12][2] = "P";
+        g[10][10] = "?";
+        g[11][16] = "S";
+        g[12][20] = "X";
+        g[9][21] = "S";
+        g[12][30] = "~";
+        g[12][41] = "G";
+      });
+
+      const fase3 = makeGrid(14, 48, (g) => {
+        for (let x = 0; x < 48; x++) { g[13][x] = "#"; g[12][x] = "#"; }
+        for (const x of [10, 11, 20, 21, 30, 31, 39, 40]) { g[13][x] = "."; g[12][x] = "."; }
+        for (let x = 25; x <= 27; x++) g[12][x] = "=";
+        g[11][2] = "P";
+        g[11][6] = "~";
+        g[9][8] = "?";
+        g[10][15] = "S";
+        g[11][16] = "X";
+        g[11][27] = "S";
+        g[10][34] = "S";
+        g[10][43] = "S";
+        g[11][45] = "G";
+      });
+
+      const estavel = {
+        schemaVersion: SCHEMA_VERSION,
+        id: "estavel",
+        role: "main",
+        parentPackageId: null,
+        updatedAt: date,
+        presets: {
+          players: {
+            "boneco-base": { id: "boneco-base", name: "boneco-base", speed: 220, jump: 470, airJumps: 0, glide: false, friction: 0.82, iceFriction: 0.97 },
+            "acrobata": { id: "acrobata", name: "acrobata (2x)", speed: 240, jump: 460, airJumps: 1, glide: false, friction: 0.84, iceFriction: 0.97 },
+            "planador": { id: "planador", name: "planador", speed: 215, jump: 450, airJumps: 0, glide: true, friction: 0.85, iceFriction: 0.98 }
+          },
+          enemies: {
+            "fantasma-x": { id: "fantasma-x", name: "fantasma-x", speed: 95, despawnOffscreen: true }
+          }
+        },
+        levels: [
+          { id: "fase-01", title: "Fase 01 - Aquecimento", camera: "follow", playerPreset: "boneco-base", rows: 14, cols: 40, grid: fase1 },
+          { id: "fase-02", title: "Fase 02 - Caverna do Gelo", camera: "follow", playerPreset: "acrobata", rows: 14, cols: 44, grid: fase2 },
+          { id: "fase-03", title: "Fase 03 - Corrida Auto-Scroll", camera: "auto", playerPreset: "planador", rows: 14, cols: 48, grid: fase3 }
+        ]
+      };
+
+      const lab = cloneDeep(estavel);
+      lab.id = "lab-maturacao";
+      lab.role = "lab";
+      lab.parentPackageId = "estavel";
+      lab.updatedAt = date;
+      lab.presets.players["boneco-base"].speed = 265;
+      lab.presets.players["boneco-base"].jump = 510;
+      lab.presets.enemies["fantasma-x"].speed = 135;
+      lab.levels[0].title = "Fase 01 - Lab (Mais Rápida)";
+
+      const arenaGrid = makeGrid(14, 25, (g) => {
+        for (let x = 0; x < 25; x++) { g[0][x] = "#"; g[13][x] = "#"; }
+        for (let y = 0; y < 14; y++) { g[y][0] = "#"; g[y][24] = "#"; }
+        for (let x = 7; x <= 12; x++) g[11][x] = "#";
+        for (let x = 14; x <= 19; x++) g[9][x] = "=";
+        g[12][2] = "P";
+        g[8][9] = "?";
+        g[12][12] = "X";
+        g[12][17] = "~";
+        g[8][16] = "S";
+        g[12][22] = "G";
+      });
+
+      const arena = {
+        schemaVersion: SCHEMA_VERSION,
+        id: "estavel",
+        role: "main",
+        parentPackageId: null,
+        updatedAt: date,
+        presets: {
+          players: {
+            "corredor": { id: "corredor", name: "corredor", speed: 250, jump: 490, airJumps: 1, glide: false, friction: 0.84, iceFriction: 0.96 }
+          },
+          enemies: {
+            "fantasma-x": { id: "fantasma-x", name: "fantasma-x", speed: 110, despawnOffscreen: true }
+          }
+        },
+        levels: [
+          { id: "arena-01", title: "Sala Fixa 16:9", camera: "fixed", playerPreset: "corredor", rows: 14, cols: 25, grid: arenaGrid }
+        ]
+      };
+
+      return {
+        activeProjectId: "traco-salto",
+        projects: {
+          "traco-salto": {
+            projectId: "traco-salto",
+            name: "Traço & Salto",
+            aspectRatio: "16:9",
+            activePackageId: "estavel",
+            packages: { estavel, "lab-maturacao": lab }
+          },
+          "demo-arena": {
+            projectId: "demo-arena",
+            name: "Demo Arena (Sala Fixa)",
+            aspectRatio: "16:9",
+            activePackageId: "estavel",
+            packages: { estavel: arena }
+          }
+        }
+      };
+    }
+
+    function buildDefaultStore() {
+      return normalizeStore(createDefaultStore());
+    }
+
+    function loadStore() {
+      let raw = null;
+      try {
+        const current = localStorage.getItem(STORAGE_KEY);
+        if (current) raw = JSON.parse(current);
+        if (!raw) {
+          for (const key of LEGACY_KEYS) {
+            const legacy = localStorage.getItem(key);
+            if (legacy) { raw = JSON.parse(legacy); break; }
+          }
+        }
+      } catch (err) {
+        console.warn("[Storage] Falha ao ler LocalStorage:", err);
+        raw = null;
+      }
+      const normalized = raw ? normalizeStore(raw) : buildDefaultStore();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); } catch (err) { console.warn("[Storage] Falha ao gravar:", err); }
+      return normalized;
+    }
+
+    // =====================================================================
+    // 2) AUDITORIA & CONTRATO
+    // =====================================================================
+    function countTiles(lvl) {
+      const counts = { "~": 0, "?": 0, "X": 0, "=": 0, "S": 0, P: 0, G: 0, "#": 0 };
+      if (!lvl || !Array.isArray(lvl.grid)) return counts;
+      for (const row of lvl.grid) {
+        for (const cell of row) {
+          if (counts[cell] !== undefined) counts[cell]++;
+        }
+      }
+      return counts;
+    }
+
+    function auditLevel(lvl, pkg) {
+      const issues = [];
+      const counts = countTiles(lvl);
+      if (!lvl || !Array.isArray(lvl.grid)) {
+        issues.push("Grade da fase ausente ou inválida.");
+      } else {
+        if (counts.P === 0) issues.push("Sem bloco P (spawn do jogador).");
+        else if (counts.P > 1) issues.push(`P duplicado (${counts.P} encontrados; use apenas 1).`);
+        if (counts.G === 0) issues.push("Sem bloco G (saída da fase).");
+        else if (counts.G > 1) issues.push(`G duplicado (${counts.G} encontrados; use apenas 1).`);
+      }
+      const ref = lvl ? lvl.playerPreset : "";
+      if (!isNonEmptyString(ref)) {
+        issues.push("playerPreset não definido na fase.");
+      } else if (!pkg || !pkg.presets || !pkg.presets.players || !pkg.presets.players[ref]) {
+        issues.push(`playerPreset inválido: "${ref}".`);
+      }
+      return { ok: issues.length === 0, issues, counts };
+    }
+
+    // =====================================================================
+    // 3) DESIGNER / UI
+    // =====================================================================
+    const BRUSHES = [
+      { id: "#", label: "# Sólido", name: "Sólido", group: "skeleton", color: "#4b5563" },
+      { id: "P", label: "P Spawn", name: "Spawn", group: "skeleton", color: "#22c55e" },
+      { id: "G", label: "G Saída", name: "Saída", group: "skeleton", color: "#a855f7" },
+      { id: ".", label: ". Vazio", name: "Vazio", group: "skeleton", color: "#293241" },
+      { id: "~", label: "~ Quebrável", name: "Quebrável", group: "interaction", color: "#b45309" },
+      { id: "?", label: "? Surpresa", name: "Surpresa", group: "interaction", color: "#eab308" },
+      { id: "X", label: "X Caveira", name: "Caveira", group: "interaction", color: "#991b1b" },
+      { id: "=", label: "= Gelo", name: "Gelo", group: "interaction", color: "#38bdf8" },
+      { id: "S", label: "S Estrela", name: "Estrela", group: "interaction", color: "#f59e0b" }
+    ];
+    const TILE_STYLES = {
+      "#": { fill: "#4b5563", text: null, textColor: "#e5e7eb" },
+      "P": { fill: "#1f7a4d", text: "P", textColor: "#eafff3" },
+      "G": { fill: "#7e22ce", text: "G", textColor: "#f6ecff" },
+      "~": { fill: "#b45309", text: "~", textColor: "#fff7ed" },
+      "?": { fill: "#eab308", text: "?", textColor: "#1f2937" },
+      "X": { fill: "#991b1b", text: "X", textColor: "#fee2e2" },
+      "=": { fill: "#38bdf8", text: "=", textColor: "#082f49" },
+      "S": { fill: "#f59e0b", text: "S", textColor: "#291a02" }
+    };
+    const COUNT_ROWS = [
+      ["~", "Quebráveis", "#b45309"],
+      ["?", "Surpresa", "#eab308"],
+      ["X", "Caveira / fantasma", "#991b1b"],
+      ["=", "Gelo", "#38bdf8"],
+      ["S", "Estrelas", "#f59e0b"]
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $("viewCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let store = loadStore();
+    let selection = { type: "level", id: "" };
+    let lastLevelId = null;
+    let activeBrush = "#";
+    let mode = "edit";
+    let overridePresetId = "";
+    let undoStack = [];
+    let backupEstavel = null;
+    let backupMeta = null;
+    let sim = null;
+    let keys = Object.create(null);
+    let isPainting = false;
+    let activePointerId = null;
+    let strokeSnapshot = null;
+    let strokeLevelId = null;
+    let strokeChanged = false;
+    let saveTimer = null;
+    let pendingSaveNote = null;
+    let autoSaveNote = "Pronto";
+    let lastSavedAt = "";
+    let runtimeNote = "";
+    let uiRefreshScheduled = false;
+
+    function currentProject() {
+      return store.projects[store.activeProjectId] || Object.values(store.projects)[0] || null;
+    }
+    function currentPkg() {
+      const prj = currentProject();
+      if (!prj) return null;
+      return prj.packages[prj.activePackageId] || Object.values(prj.packages)[0] || null;
+    }
+    function currentLevel() {
+      const pkg = currentPkg();
+      if (!pkg || !pkg.levels.length) return null;
+      const wanted = selection.type === "level" ? selection.id : lastLevelId;
+      const found = wanted ? pkg.levels.find((l) => l.id === wanted) : null;
+      return found || pkg.levels[0];
+    }
+    function ensureSelection() {
+      const pkg = currentPkg();
+      if (!pkg) return;
+      if (!lastLevelId || !pkg.levels.some((l) => l.id === lastLevelId)) lastLevelId = pkg.levels[0].id;
+      if (selection.type === "level") {
+        const lvl = pkg.levels.find((l) => l.id === selection.id);
+        if (lvl) lastLevelId = lvl.id;
+        else { selection = { type: "level", id: lastLevelId }; }
+      } else if (selection.type === "player") {
+        if (!pkg.presets.players[selection.id]) selection = { type: "level", id: lastLevelId };
+      } else if (selection.type === "enemy") {
+        if (!pkg.presets.enemies[selection.id]) selection = { type: "level", id: lastLevelId };
+      } else {
+        selection = { type: "level", id: lastLevelId };
+      }
+    }
+
+    function renderFooter() {
+      const status = $("statusText");
+      if (status) status.textContent = `${runtimeNote || autoSaveNote} · auto-save ${lastSavedAt || "—"}`;
+      const shortcuts = $("shortcutsText");
+      if (shortcuts) shortcuts.textContent = "A/D ou ←/→ mover · W/↑/Espaço pular · segure pulo p/ planar · R reiniciar · ESC editar · Ctrl+Z desfazer";
+    }
+    function saveStoreNow(note) {
+      try {
+        const pkg = currentPkg();
+        if (pkg) pkg.updatedAt = todayStr();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      } catch (err) {
+        console.warn("[Storage] Falha ao salvar:", err);
+      }
+      autoSaveNote = note || "Alterações salvas";
+      lastSavedAt = timeNow();
+      if (mode !== "play") runtimeNote = "";
+      renderFooter();
+    }
+    function scheduleSave(note) {
+      pendingSaveNote = note || "Alterações salvas";
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        const n = pendingSaveNote;
+        pendingSaveNote = null;
+        saveStoreNow(n);
+      }, 140);
+    }
+    function flushSave() {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      if (pendingSaveNote) {
+        const n = pendingSaveNote;
+        pendingSaveNote = null;
+        saveStoreNow(n);
+      }
+    }
+    function setRuntimeNote(note) {
+      runtimeNote = note || "";
+      renderFooter();
+    }
+    function clearTestState() {
+      mode = "edit";
+      sim = null;
+      overridePresetId = "";
+      keys = Object.create(null);
+      isPainting = false;
+      activePointerId = null;
+      strokeSnapshot = null;
+      strokeLevelId = null;
+      strokeChanged = false;
+    }
+    function stopTest(note) {
+      if (mode !== "play") return;
+      clearTestState();
+      runtimeNote = note || "";
+      renderAll();
+    }
+    function leavePlayIfNeeded() {
+      if (mode === "play") clearTestState();
+    }
+
+    function buildBrushesBar() {
+      const bar = $("brushesBar");
+      const groupHtml = (group, label) => `<div class="brush-group"><span class="brush-group-label">${label}</span>${BRUSHES
+        .filter((b) => b.group === group)
+        .map((b) => `<button class="brush-btn" data-brush="${esc(b.id)}" title="Pincel ${esc(b.label)}"><span class="brush-swatch" style="background:${b.color}"></span><span class="brush-key">${esc(b.id)}</span><span class="brush-name">${esc(b.name)}</span></button>`)
+        .join("")}</div>`;
+      bar.innerHTML = groupHtml("skeleton", "Esqueleto") + `<div class="brush-sep"></div>` + groupHtml("interaction", "Interação");
+      updateBrushesUI();
+    }
+    function updateBrushesUI() {
+      document.querySelectorAll("#brushesBar .brush-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.brush === activeBrush);
+      });
+    }
+
+    function renderHeader() {
+      const pkg = sim ? sim.pkg : currentPkg();
+      const lvl = sim ? sim.lvl : currentLevel();
+      const projectSelect = $("projectSelect");
+      projectSelect.innerHTML = Object.values(store.projects)
+        .map((p) => `<option value="${esc(p.projectId)}" ${p.projectId === store.activeProjectId ? "selected" : ""}>${esc(p.name)}</option>`)
+        .join("");
+      projectSelect.value = store.activeProjectId;
+
+      const undoBtn = $("btnUndo");
+      undoBtn.disabled = mode === "play" || undoStack.length === 0;
+      undoBtn.title = `Desfazer (Ctrl+Z)${undoStack.length ? ` · ${undoStack.length} passo(s)` : ""}`;
+
+      $("testControls").classList.toggle("hidden", mode !== "play");
+      const playBtn = $("btnPlay");
+      if (mode === "play") {
+        playBtn.textContent = "✎ EDITAR";
+        playBtn.title = "Voltar ao editor (ESC)";
+        const sel = $("testPresetSelect");
+        if (pkg && lvl) {
+          if (overridePresetId && !pkg.presets.players[overridePresetId]) overridePresetId = "";
+          const players = Object.values(pkg.presets.players);
+          sel.innerHTML = `<option value="">Padrão da fase: ${esc(lvl.playerPreset || "—")}</option>` +
+            players.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
+          sel.value = overridePresetId;
+        }
+      } else {
+        playBtn.textContent = "▶ TESTAR";
+        playBtn.title = "Iniciar sandbox 16:9 lógico (800×450)";
+        overridePresetId = "";
+      }
+    }
+
+    function renderLeft() {
+      const prj = currentProject();
+      const pkg = currentPkg();
+      if (!prj || !pkg) return;
+      const pkgSelect = $("pkgSelect");
+      pkgSelect.innerHTML = Object.values(prj.packages)
+        .map((pk) => `<option value="${esc(pk.id)}" ${pk.id === pkg.id ? "selected" : ""}>${esc(pk.id)} · ${pk.role === "lab" ? "lab" : "main"}</option>`)
+        .join("");
+      pkgSelect.value = pkg.id;
+
+      const badge = $("pkgRoleBadge");
+      badge.textContent = pkg.role === "lab" ? "lab" : "main";
+      badge.className = "badge " + (pkg.role === "lab" ? "lab" : "ok");
+
+      const promoteBtn = $("btnPromotePkg");
+      promoteBtn.disabled = pkg.role !== "lab" || mode === "play";
+      promoteBtn.title = pkg.role === "lab"
+        ? "Promover para estavel (guarda backupEstavel em memória)"
+        : "Apenas pacotes lab podem ser promovidos";
+      $("btnClonePkg").disabled = mode === "play";
+      $("levelsCount").textContent = `${pkg.levels.length}`;
+      $("playersCount").textContent = `${Object.keys(pkg.presets.players).length}`;
+      $("enemiesCount").textContent = `${Object.keys(pkg.presets.enemies).length}`;
+
+      $("levelsList").innerHTML = pkg.levels.map((l, i) => {
+        const a = auditLevel(l, pkg);
+        const selected = selection.type === "level" && selection.id === l.id;
+        return `<div class="list-item ${selected ? "selected" : ""}" data-level-id="${esc(l.id)}" role="button" tabindex="0" title="${esc(l.title)}">
+          <span class="item-label">${i + 1}. ${esc(l.title)}</span>
+          <span class="badge ${a.ok ? "ok" : "warn"}" title="${a.ok ? "Auditoria OK" : esc(a.issues.join(" "))}">${a.ok ? "ok" : "!"}</span>
+        </div>`;
+      }).join("");
+
+      $("playersList").innerHTML = Object.values(pkg.presets.players).map((p) => {
+        const selected = selection.type === "player" && selection.id === p.id;
+        return `<div class="list-item ${selected ? "selected" : ""}" data-player-id="${esc(p.id)}" role="button" tabindex="0" title="${esc(p.id)}">
+          <span class="item-label">${esc(p.name)}</span>
+          <span class="badge ${selected ? "ok" : "neutral"}">preset</span>
+        </div>`;
+      }).join("");
+
+      $("enemiesList").innerHTML = Object.values(pkg.presets.enemies).map((e) => {
+        const selected = selection.type === "enemy" && selection.id === e.id;
+        return `<div class="list-item ${selected ? "selected" : ""}" data-enemy-id="${esc(e.id)}" role="button" tabindex="0" title="${esc(e.id)}">
+          <span class="item-label">${esc(e.name)}</span>
+          <span class="badge ${selected ? "lab" : "neutral"}">IA</span>
+        </div>`;
+      }).join("");
+    }
+
+    function renderCenter() {
+      const pkg = currentPkg();
+      const lvl = currentLevel();
+      if (!pkg || !lvl) return;
+      const isLevel = selection.type === "level";
+      const playing = mode === "play";
+      const showLevelBar = isLevel && !playing;
+      const showCanvas = isLevel || playing;
+      const showPreset = !isLevel && !playing;
+
+      $("levelBar").classList.toggle("hidden", !showLevelBar);
+      $("canvasWrap").classList.toggle("hidden", !(showCanvas || showPreset));
+      canvas.classList.toggle("hidden", !showCanvas);
+      $("presetPanel").classList.toggle("hidden", !showPreset);
+      $("brushesBar").classList.toggle("hidden", !showLevelBar);
+      $("canvasWrap").classList.toggle("playing", playing);
+      canvas.classList.toggle("play", playing);
+      canvas.classList.toggle("edit", !playing);
+
+      if (showLevelBar) {
+        $("camMode").value = CAMERA_MODES.includes(lvl.camera) ? lvl.camera : "follow";
+        const players = Object.values(pkg.presets.players);
+        const valid = Boolean(lvl.playerPreset && pkg.presets.players[lvl.playerPreset]);
+        const ref = $("playerRef");
+        ref.innerHTML =
+          (valid ? "" : `<option value="" selected>⚠ inválido: ${esc(lvl.playerPreset || "—")}</option>`) +
+          players.map((p) => `<option value="${esc(p.id)}" ${p.id === lvl.playerPreset ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
+        ref.value = valid ? lvl.playerPreset : "";
+        $("gridDims").textContent = `${lvl.cols} × ${lvl.rows} tiles · ${lvl.cols * TILE}×${lvl.rows * TILE}px · viewport 16:9 ${VIEW_W}×${VIEW_H}`;
+        const canRem = lvl.cols - 8 >= 16;
+        $("btnRemCol").disabled = !canRem;
+        $("btnRemCol").title = canRem ? "Remover 8 colunas da direita" : "Mínimo de 16 colunas";
+        updateBrushesUI();
+      }
+      if (showPreset) renderPresetEditor();
+    }
+
+    function renderPresetEditor() {
+      const pkg = currentPkg();
+      const panel = $("presetPanel");
+      if (!pkg) { panel.innerHTML = ""; return; }
+
+      if (selection.type === "player") {
+        const p = pkg.presets.players[selection.id];
+        if (!p) { panel.innerHTML = ""; return; }
+        const speedVal = Math.round(clamp(p.speed, 120, 380));
+        const jumpVal = Math.round(clamp(p.jump, 300, 650));
+        const fricVal = Number(clamp(p.friction, 0.70, 0.99)).toFixed(2);
+        const iceVal = Number(clamp(p.iceFriction, 0.85, 1)).toFixed(3);
+        panel.innerHTML = `
+          <div class="preset-editor">
+            <div class="pe-head">
+              <div>
+                <div class="eyebrow">Preset de personagem · ${esc(p.id)}</div>
+                <h2 class="pe-title">${esc(p.name)}</h2>
+              </div>
+              <button data-action="back-level" title="Voltar para a fase">← Voltar à fase</button>
+            </div>
+            <div class="field"><label for="peName">Nome</label><input id="peName" type="text" maxlength="60" value="${esc(p.name)}" autocomplete="off"></div>
+            <div class="field"><label for="peSpeed">Velocidade (<code>speed</code>)</label>
+              <div class="range-row"><input id="peSpeed" type="range" min="120" max="380" step="1" value="${speedVal}"><span class="range-val" id="peSpeedVal">${speedVal}</span></div>
+            </div>
+            <div class="field"><label for="peJump">Pulo (<code>jump</code>)</label>
+              <div class="range-row"><input id="peJump" type="range" min="300" max="650" step="1" value="${jumpVal}"><span class="range-val" id="peJumpVal">${jumpVal}</span></div>
+            </div>
+            <div class="field"><label for="peAir">Pulos extras (<code>airJumps</code>)</label><input id="peAir" type="number" min="0" max="5" step="1" value="${p.airJumps}"></div>
+            <div class="field"><label class="check-row"><input id="peGlide" type="checkbox" ${p.glide ? "checked" : ""}> Voo planado (<code>glide</code>) — segure o pulo caindo</label></div>
+            <div class="field"><label for="peFriction">Atrito no chão (<code>friction</code>)</label>
+              <div class="range-row"><input id="peFriction" type="range" min="0.70" max="0.99" step="0.01" value="${fricVal}"><span class="range-val" id="peFrictionVal">${Number(p.friction).toFixed(2)}</span></div>
+            </div>
+            <div class="field"><label for="peIceFriction">Atrito no gelo (<code>iceFriction</code>)</label>
+              <div class="range-row"><input id="peIceFriction" type="range" min="0.85" max="1" step="0.005" value="${iceVal}"><span class="range-val" id="peIceFrictionVal">${Number(p.iceFriction).toFixed(3)}</span></div>
+            </div>
+            <div class="hint">Alterações salvas automaticamente no pacote ativo. O sandbox usa estes valores ao testar.</div>
+          </div>`;
+
+        const nameInput = $("peName");
+        nameInput.addEventListener("input", () => {
+          p.name = nameInput.value;
+          const heading = panel.querySelector(".pe-title");
+          if (heading) heading.textContent = p.name || p.id;
+          scheduleSave("Preset renomeado");
+          renderLeft();
+        });
+        nameInput.addEventListener("change", flushSave);
+
+        const bindRange = (id, outId, key, fmt) => {
+          const input = $(id), out = $(outId);
+          input.addEventListener("input", () => {
+            p[key] = Number(input.value);
+            out.textContent = fmt(p[key]);
+            scheduleSave("Preset atualizado");
+          });
+          input.addEventListener("change", flushSave);
+        };
+        bindRange("peSpeed", "peSpeedVal", "speed", (v) => String(Math.round(v)));
+        bindRange("peJump", "peJumpVal", "jump", (v) => String(Math.round(v)));
+        bindRange("peFriction", "peFrictionVal", "friction", (v) => Number(v).toFixed(2));
+        bindRange("peIceFriction", "peIceFrictionVal", "iceFriction", (v) => Number(v).toFixed(3));
+
+        const air = $("peAir");
+        air.addEventListener("input", () => {
+          const n = Math.max(0, Math.floor(finiteNum(air.value, 0)));
+          p.airJumps = n;
+          if (air.value !== "" && String(n) !== air.value) air.value = String(n);
+          scheduleSave("Preset atualizado");
+        });
+        air.addEventListener("change", () => {
+          const n = Math.max(0, Math.floor(finiteNum(air.value, 0)));
+          p.airJumps = n;
+          air.value = String(n);
+          flushSave();
+        });
+
+        const glide = $("peGlide");
+        glide.addEventListener("change", () => {
+          p.glide = glide.checked;
+          saveStoreNow("Preset atualizado");
+        });
+
+        const backBtn = panel.querySelector('[data-action="back-level"]');
+        if (backBtn) backBtn.addEventListener("click", () => {
+          selection = { type: "level", id: currentLevel().id };
+          renderAll();
+        });
+      } else if (selection.type === "enemy") {
+        const e = pkg.presets.enemies[selection.id];
+        if (!e) { panel.innerHTML = ""; return; }
+        const speedVal = Math.round(clamp(e.speed, 40, 300));
+        panel.innerHTML = `
+          <div class="preset-editor">
+            <div class="pe-head">
+              <div>
+                <div class="eyebrow">Preset de inimigo · ${esc(e.id)}</div>
+                <h2 class="pe-title">${esc(e.name)}</h2>
+              </div>
+              <button data-action="back-level" title="Voltar para a fase">← Voltar à fase</button>
+            </div>
+            <div class="field"><label for="eeName">Nome</label><input id="eeName" type="text" maxlength="60" value="${esc(e.name)}" autocomplete="off"></div>
+            <div class="field"><label for="eeSpeed">Velocidade (<code>speed</code>)</label>
+              <div class="range-row"><input id="eeSpeed" type="range" min="40" max="300" step="1" value="${speedVal}"><span class="range-val" id="eeSpeedVal">${speedVal}</span></div>
+            </div>
+            <div class="field"><label class="check-row"><input id="eeDespawn" type="checkbox" ${e.despawnOffscreen ? "checked" : ""}> Some fora da tela (<code>despawnOffscreen</code>)</label></div>
+            <div class="hint">O fantasma criado pelo bloco <code>X</code> persegue o jogador usando estes parâmetros. Com <code>despawnOffscreen</code>, ele é removido ao sair do enquadramento da câmera.</div>
+          </div>`;
+
+        const nameInput = $("eeName");
+        nameInput.addEventListener("input", () => {
+          e.name = nameInput.value;
+          const heading = panel.querySelector(".pe-title");
+          if (heading) heading.textContent = e.name || e.id;
+          scheduleSave("Preset renomeado");
+          renderLeft();
+        });
+        nameInput.addEventListener("change", flushSave);
+
+        const speed = $("eeSpeed"), speedOut = $("eeSpeedVal");
+        speed.addEventListener("input", () => {
+          e.speed = Number(speed.value);
+          speedOut.textContent = String(Math.round(e.speed));
+          scheduleSave("Preset atualizado");
+        });
+        speed.addEventListener("change", flushSave);
+
+        const despawn = $("eeDespawn");
+        despawn.addEventListener("change", () => {
+          e.despawnOffscreen = despawn.checked;
+          saveStoreNow("Preset atualizado");
+        });
+
+        const backBtn = panel.querySelector('[data-action="back-level"]');
+        if (backBtn) backBtn.addEventListener("click", () => {
+          selection = { type: "level", id: currentLevel().id };
+          renderAll();
+        });
+      } else {
+        panel.innerHTML = "";
+      }
+    }
+
+    function renderInspector() {
+      const pkg = currentPkg();
+      const lvl = currentLevel();
+      const el = $("inspector");
+      if (!pkg || !lvl) { el.innerHTML = "<h3>Inspetor</h3>"; return; }
+      const audit = auditLevel(lvl, pkg);
+      const counts = audit.counts;
+      const preset = pkg.presets.players[lvl.playerPreset];
+      const backupHtml = backupEstavel
+        ? `<div class="backup-box has-backup"><span class="badge ok">em memória</span> <strong>${esc(backupEstavel.id)}</strong> (${esc(backupEstavel.role)})${backupMeta && backupMeta.at ? ` · ${esc(backupMeta.at)}` : ""}<div class="hint" style="margin-top:4px;">Snapshot anterior incluído como <code>backupEstavel</code> ao exportar.</div></div>`
+        : `<div class="backup-box"><span class="badge neutral">vazio</span><div class="hint" style="margin-top:4px;">Promova um pacote <code>lab</code> para guardar o estavel anterior em memória.</div></div>`;
+
+      el.innerHTML = `
+        <h3>Inspetor</h3>
+        <div class="field">
+          <label for="lvlTitle">Título da fase</label>
+          <input id="lvlTitle" type="text" maxlength="80" value="${esc(lvl.title)}" autocomplete="off" ${mode === "play" ? "disabled" : ""}>
+        </div>
+        <div class="card ${audit.ok ? "ok-card" : "warn-card"}">
+          <div class="card-title">${audit.ok ? "✓ Auditoria OK" : `⚠ ${audit.issues.length} pendência(s)`}</div>
+          ${audit.ok ? `<div class="hint">P único, G único e playerPreset válido.</div>` : `<ul class="issues">${audit.issues.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`}
+        </div>
+        <h3>Metadados</h3>
+        <div class="meta-grid">
+          <span>schemaVersion</span><code>${esc(pkg.schemaVersion)}</code>
+          <span>Pacote</span><code>${esc(pkg.id)} (${esc(pkg.role)})</code>
+          <span>Câmera</span><code>${esc(lvl.camera)}</code>
+          <span>playerPreset</span><code>${esc(lvl.playerPreset || "—")}</code>
+          <span>Referência</span><code>${preset ? esc(preset.name) : "inválida"}</code>
+          <span>Dimensões</span><code>${lvl.cols} × ${lvl.rows}</code>
+        </div>
+        <h3>Contadores</h3>
+        <div class="counts">
+          ${COUNT_ROWS.map(([ch, name, color]) => `<div class="count-row"><span class="swatch" style="background:${color}"></span><span>${esc(ch)} ${esc(name)}</span><strong>${counts[ch] || 0}</strong></div>`).join("")}
+        </div>
+        <h3>Backup em memória</h3>
+        ${backupHtml}`;
+
+      const titleInput = $("lvlTitle");
+      if (titleInput) {
+        titleInput.addEventListener("input", () => {
+          lvl.title = titleInput.value;
+          scheduleSave("Título atualizado");
+          renderLeft();
+        });
+        titleInput.addEventListener("change", flushSave);
+      }
+    }
+
+    function updateLevelBadgesOnly() {
+      const pkg = currentPkg();
+      if (!pkg) return;
+      document.querySelectorAll("#levelsList .list-item").forEach((item) => {
+        const lvl = pkg.levels.find((l) => l.id === item.dataset.levelId);
+        if (!lvl) return;
+        const a = auditLevel(lvl, pkg);
+        const badge = item.querySelector(".badge");
+        if (badge) {
+          badge.textContent = a.ok ? "ok" : "!";
+          badge.className = "badge " + (a.ok ? "ok" : "warn");
+          badge.title = a.ok ? "Auditoria OK" : a.issues.join(" ");
+        }
+      });
+    }
+    function scheduleLiveRefresh() {
+      if (uiRefreshScheduled) return;
+      uiRefreshScheduled = true;
+      requestAnimationFrame(() => {
+        uiRefreshScheduled = false;
+        renderInspector();
+        updateLevelBadgesOnly();
+      });
+    }
+
+    function renderAll() {
+      ensureSelection();
+      renderHeader();
+      renderLeft();
+      renderCenter();
+      renderInspector();
+      renderFooter();
+      draw();
+    }
+
+    // --- Undo / pintura ---
+    function pushUndoSnapshot(levelId, grid) {
+      undoStack.push({ levelId, grid: cloneDeep(grid) });
+      if (undoStack.length > 30) undoStack.shift();
+    }
+    function performUndo() {
+      if (mode === "play") return;
+      if (!undoStack.length) return;
+      const entry = undoStack.pop();
+      const pkg = currentPkg();
+      const lvl = pkg ? pkg.levels.find((l) => l.id === entry.levelId) : null;
+      if (!lvl) { renderHeader(); return; }
+      lvl.grid = cloneDeep(entry.grid);
+      lvl.rows = lvl.grid.length;
+      lvl.cols = lvl.grid[0] ? lvl.grid[0].length : 0;
+      selection = { type: "level", id: lvl.id };
+      lastLevelId = lvl.id;
+      saveStoreNow("Undo aplicado");
+      renderAll();
+    }
+
+    function getCellFromPointer(e) {
+      const lvl = currentLevel();
+      const rect = canvas.getBoundingClientRect();
+      if (!lvl || !rect.width || !rect.height) return null;
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const x = Math.floor(((e.clientX - rect.left) * scaleX) / TILE);
+      const y = Math.floor(((e.clientY - rect.top) * scaleY) / TILE);
+      if (x < 0 || y < 0 || x >= lvl.cols || y >= lvl.rows) return null;
+      return { x, y, lvl };
+    }
+    function paintFromPointer(e) {
+      if (mode !== "edit" || selection.type !== "level") return;
+      const cell = getCellFromPointer(e);
+      if (!cell) return;
+      const { x, y, lvl } = cell;
+      if (lvl.grid[y][x] === activeBrush) return;
+      if (!strokeSnapshot || strokeLevelId !== lvl.id) {
+        strokeSnapshot = cloneDeep(lvl.grid);
+        strokeLevelId = lvl.id;
+        strokeChanged = false;
+      }
+      if (!strokeChanged) {
+        pushUndoSnapshot(lvl.id, strokeSnapshot);
+        strokeChanged = true;
+      }
+      if (activeBrush === "P" || activeBrush === "G") {
+        for (let r = 0; r < lvl.rows; r++) {
+          for (let c = 0; c < lvl.cols; c++) {
+            if (lvl.grid[r][c] === activeBrush) lvl.grid[r][c] = ".";
+          }
+        }
+      }
+      lvl.grid[y][x] = activeBrush;
+      scheduleSave("Grade atualizada");
+      draw();
+      scheduleLiveRefresh();
+    }
+    function onCanvasPointerDown(e) {
+      if (mode !== "edit" || selection.type !== "level") return;
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      isPainting = true;
+      activePointerId = e.pointerId;
+      strokeSnapshot = null;
+      strokeLevelId = null;
+      strokeChanged = false;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      try { canvas.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      paintFromPointer(e);
+    }
+    function onCanvasPointerMove(e) {
+      if (!isPainting) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      paintFromPointer(e);
+    }
+    function endStroke() {
+      if (!isPainting) return;
+      isPainting = false;
+      activePointerId = null;
+      strokeSnapshot = null;
+      strokeLevelId = null;
+      strokeChanged = false;
+      flushSave();
+    }
+    function onCanvasPointerEnd() { endStroke(); }
+    function onKeyDown(e) {
+      if (mode === "play") {
+        if (e.code === "Escape") { e.preventDefault(); stopTest("Teste encerrado — de volta ao editor"); return; }
+        if (isTypingTarget(e.target)) return;
+        if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          restartRun("Sandbox reiniciado (R)");
+          return;
+        }
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) e.preventDefault();
+        keys[e.code] = true;
+        return;
+      }
+      if (isTypingTarget(e.target)) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        performUndo();
+      }
+    }
+    function onKeyUp(e) { keys[e.code] = false; }
+    function isTypingTarget(target) {
+      if (!target || !(target instanceof Element)) return false;
+      if (target.isContentEditable) return true;
+      return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
+    }
+
+    // --- Ações de projeto / pacote / presets / fases ---
+    function switchProject(projectId) {
+      if (!store.projects[projectId]) return;
+      leavePlayIfNeeded();
+      runtimeNote = "";
+      store.activeProjectId = projectId;
+      const pkg = currentPkg();
+      selection = { type: "level", id: pkg.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      backupEstavel = null;
+      backupMeta = null;
+      saveStoreNow("Projeto trocado");
+      renderAll();
+    }
+    function createNewProject() {
+      const rawName = prompt("Nome do novo projeto:", "Novo Jogo 16:9");
+      if (rawName === null) return;
+      const name = rawName.trim() || "Novo Jogo 16:9";
+      leavePlayIfNeeded();
+      const basePkg = currentPkg();
+      const presets = basePkg ? cloneDeep(basePkg.presets) : undefined;
+      const firstPlayer = presets && presets.players && Object.keys(presets.players)[0] ? Object.keys(presets.players)[0] : "boneco-base";
+      const starter = makeStarterLevel("fase-01", "Fase 01 - Início", firstPlayer, 14, 32);
+      const slug = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "projeto";
+      const projectId = uniqueId(slug, store.projects);
+      const pkg = normalizePackage({
+        schemaVersion: SCHEMA_VERSION, id: "estavel", role: "main", parentPackageId: null,
+        updatedAt: todayStr(), presets, levels: [starter]
+      }, "estavel", "main");
+      const prj = normalizeProject({ projectId, name, aspectRatio: "16:9", activePackageId: "estavel", packages: { estavel: pkg } }, projectId);
+      store.projects[projectId] = prj;
+      store.activeProjectId = projectId;
+      selection = { type: "level", id: prj.packages.estavel.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      backupEstavel = null;
+      backupMeta = null;
+      runtimeNote = "";
+      saveStoreNow("Projeto criado");
+      renderAll();
+    }
+    function resetDemo() {
+      clearTestState();
+      store = buildDefaultStore();
+      undoStack = [];
+      backupEstavel = null;
+      backupMeta = null;
+      runtimeNote = "";
+      const pkg = currentPkg();
+      selection = { type: "level", id: pkg.levels[0].id };
+      lastLevelId = selection.id;
+      saveStoreNow("Demo restaurada");
+      renderAll();
+    }
+    function switchPackage(packageId) {
+      const prj = currentProject();
+      if (!prj || !prj.packages[packageId]) return;
+      leavePlayIfNeeded();
+      runtimeNote = "";
+      prj.activePackageId = packageId;
+      const pkg = prj.packages[packageId];
+      selection = { type: "level", id: pkg.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      saveStoreNow("Pacote ativo alterado");
+      renderAll();
+    }
+    function cloneActivePackage() {
+      if (mode === "play") return;
+      const prj = currentProject(), src = currentPkg();
+      if (!prj || !src) return;
+      const base = `lab-${todayStr().slice(5)}`;
+      const id = uniqueId(base, prj.packages);
+      const copy = cloneDeep(src);
+      copy.id = id;
+      copy.role = "lab";
+      copy.parentPackageId = src.id;
+      copy.schemaVersion = SCHEMA_VERSION;
+      copy.updatedAt = todayStr();
+      prj.packages[id] = copy;
+      prj.activePackageId = id;
+      selection = { type: "level", id: copy.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      runtimeNote = "";
+      saveStoreNow(`Clonado para ${id}`);
+      renderAll();
+    }
+    function promoteActivePackage() {
+      if (mode === "play") return;
+      const prj = currentProject(), lab = currentPkg();
+      if (!prj || !lab || lab.role !== "lab") return;
+      const oldStable = prj.packages.estavel;
+      if (oldStable) {
+        const rawBackup = cloneDeep(oldStable);
+        rawBackup.id = "estavel";
+        rawBackup.role = "main";
+        rawBackup.parentPackageId = null;
+        backupEstavel = normalizePackage(rawBackup, "estavel", "main");
+        backupEstavel.id = "estavel";
+        backupEstavel.role = "main";
+        backupEstavel.parentPackageId = null;
+        backupEstavel.schemaVersion = SCHEMA_VERSION;
+        backupMeta = { sourceId: "estavel", at: timeNow(), fromLab: lab.id };
+      } else {
+        backupEstavel = null;
+        backupMeta = null;
+      }
+      const promoted = cloneDeep(lab);
+      promoted.id = "estavel";
+      promoted.role = "main";
+      promoted.parentPackageId = null;
+      promoted.schemaVersion = SCHEMA_VERSION;
+      promoted.updatedAt = todayStr();
+      prj.packages.estavel = promoted;
+      prj.activePackageId = "estavel";
+      selection = { type: "level", id: promoted.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      runtimeNote = "";
+      saveStoreNow("Promovido para estavel (backup em memória)");
+      renderAll();
+    }
+    function addLevel() {
+      leavePlayIfNeeded();
+      const pkg = currentPkg(), base = currentLevel();
+      if (!pkg || !base) return;
+      const firstPlayer = pkg.presets.players[base.playerPreset] ? base.playerPreset : Object.keys(pkg.presets.players)[0];
+      let n = pkg.levels.length + 1;
+      while (pkg.levels.some((l) => l.id === `fase-${pad2(n)}`)) n++;
+      const id = `fase-${pad2(n)}`;
+      const lvl = makeStarterLevel(id, `Fase ${pad2(n)}`, firstPlayer, base.rows, base.cols);
+      pkg.levels.push(lvl);
+      selection = { type: "level", id };
+      lastLevelId = id;
+      runtimeNote = "";
+      saveStoreNow("Nova fase criada");
+      renderAll();
+    }
+    function resizeLevelCols(delta) {
+      if (mode !== "edit" || selection.type !== "level") return;
+      const lvl = currentLevel();
+      if (!lvl) return;
+      if (delta > 0) {
+        pushUndoSnapshot(lvl.id, lvl.grid);
+        for (let r = 0; r < lvl.rows; r++) for (let i = 0; i < delta; i++) lvl.grid[r].push(".");
+        lvl.cols += delta;
+      } else {
+        const remove = Math.min(-delta, lvl.cols - 16);
+        if (remove <= 0) return;
+        pushUndoSnapshot(lvl.id, lvl.grid);
+        for (let r = 0; r < lvl.rows; r++) lvl.grid[r].splice(lvl.cols - remove, remove);
+        lvl.cols -= remove;
+      }
+      saveStoreNow(delta > 0 ? `+${delta} colunas` : `${delta} colunas`);
+      renderAll();
+    }
+    function addPlayerPreset() {
+      leavePlayIfNeeded();
+      const pkg = currentPkg();
+      if (!pkg) return;
+      const id = uniqueId(`perfil-${Object.keys(pkg.presets.players).length + 1}`, pkg.presets.players);
+      pkg.presets.players[id] = normalizePlayerPreset({
+        id, name: id, speed: 220, jump: 470, airJumps: 0, glide: false, friction: 0.82, iceFriction: 0.97
+      }, id);
+      selection = { type: "player", id };
+      runtimeNote = "";
+      saveStoreNow("Novo preset de personagem");
+      renderAll();
+    }
+    function clonePlayerPreset() {
+      leavePlayIfNeeded();
+      const pkg = currentPkg();
+      if (!pkg) return;
+      const lvl = currentLevel();
+      const srcId = selection.type === "player" && pkg.presets.players[selection.id] ? selection.id : (lvl ? lvl.playerPreset : "");
+      const src = pkg.presets.players[srcId] || Object.values(pkg.presets.players)[0];
+      if (!src) return;
+      const id = uniqueId(`${src.id}-copia`, pkg.presets.players);
+      const copy = normalizePlayerPreset({ ...cloneDeep(src), id, name: `${src.name} (cópia)` }, id);
+      pkg.presets.players[id] = copy;
+      selection = { type: "player", id };
+      runtimeNote = "";
+      saveStoreNow("Preset de personagem clonado");
+      renderAll();
+    }
+    function addEnemyPreset() {
+      leavePlayIfNeeded();
+      const pkg = currentPkg();
+      if (!pkg) return;
+      const id = uniqueId(`inimigo-${Object.keys(pkg.presets.enemies).length + 1}`, pkg.presets.enemies);
+      pkg.presets.enemies[id] = normalizeEnemyPreset({ id, name: id, speed: 100, despawnOffscreen: true }, id);
+      selection = { type: "enemy", id };
+      runtimeNote = "";
+      saveStoreNow("Novo preset de inimigo");
+      renderAll();
+    }
+    function cloneEnemyPreset() {
+      leavePlayIfNeeded();
+      const pkg = currentPkg();
+      if (!pkg) return;
+      const src = selection.type === "enemy" && pkg.presets.enemies[selection.id]
+        ? pkg.presets.enemies[selection.id]
+        : Object.values(pkg.presets.enemies)[0];
+      if (!src) return;
+      const id = uniqueId(`${src.id}-copia`, pkg.presets.enemies);
+      const copy = normalizeEnemyPreset({ ...cloneDeep(src), id, name: `${src.name} (cópia)` }, id);
+      pkg.presets.enemies[id] = copy;
+      selection = { type: "enemy", id };
+      runtimeNote = "";
+      saveStoreNow("Preset de inimigo clonado");
+      renderAll();
+    }
+
+    function selectLevel(id) {
+      const pkg = currentPkg();
+      if (!pkg || !pkg.levels.some((l) => l.id === id)) return;
+      leavePlayIfNeeded();
+      selection = { type: "level", id };
+      lastLevelId = id;
+      runtimeNote = "";
+      renderAll();
+    }
+    function selectPlayer(id) {
+      const pkg = currentPkg();
+      if (!pkg || !pkg.presets.players[id]) return;
+      leavePlayIfNeeded();
+      selection = { type: "player", id };
+      runtimeNote = "";
+      renderAll();
+    }
+    function selectEnemy(id) {
+      const pkg = currentPkg();
+      if (!pkg || !pkg.presets.enemies[id]) return;
+      leavePlayIfNeeded();
+      selection = { type: "enemy", id };
+      runtimeNote = "";
+      renderAll();
+    }
+
+    function startTest() {
+      const lvl = currentLevel();
+      if (!lvl) return;
+      if (selection.type !== "level") selection = { type: "level", id: lvl.id };
+      lastLevelId = lvl.id;
+      clearTestState();
+      mode = "play";
+      overridePresetId = "";
+      sim = buildSim();
+      runtimeNote = "Sandbox em execução — R reiniciar · ESC editar";
+      renderAll();
+      try { canvas.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+    }
+    function onTestPresetChange(e) {
+      if (mode !== "play" || !sim) return;
+      const value = e.target.value;
+      overridePresetId = value && sim.pkg.presets.players[value] ? value : "";
+      sim = buildSim();
+      keys = Object.create(null);
+      runtimeNote = overridePresetId
+        ? `Override temporário: ${overridePresetId} (playerPreset oficial preservado)`
+        : "Preset oficial da fase";
+      renderFooter();
+      try { e.target.blur(); canvas.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      draw();
+    }
+
+    // --- Exportar / Importar ---
+    const safeFilename = (s) => String(s || "pacote").replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "pacote";
+    function exportCurrentPackage() {
+      const prj = currentProject(), pkg = currentPkg();
+      if (!prj || !pkg) return;
+      flushSave();
+      const pending = [];
+      for (const lvl of pkg.levels) {
+        const a = auditLevel(lvl, pkg);
+        if (!a.ok) pending.push(`• ${lvl.title}: ${a.issues.join(" ")}`);
+      }
+      if (pending.length) {
+        const ok = confirm(`Há ${pending.length} fase(s) com pendências de auditoria:\n\n${pending.join("\n")}\n\nExportar mesmo assim?`);
+        if (!ok) { setRuntimeNote("Exportação cancelada — resolva as pendências de auditoria"); return; }
+      }
+      const pkgOut = normalizePackage(cloneDeep(pkg), pkg.id, pkg.role);
+      pkgOut.id = pkg.id;
+      pkgOut.role = pkg.role;
+      pkgOut.parentPackageId = pkg.parentPackageId || null;
+      pkgOut.schemaVersion = SCHEMA_VERSION;
+      pkgOut.updatedAt = todayStr();
+      const payload = { schemaVersion: SCHEMA_VERSION, package: pkgOut };
+      if (backupEstavel) {
+        const rawBackup = cloneDeep(backupEstavel);
+        if (!isNonEmptyString(rawBackup.id)) rawBackup.id = "estavel";
+        const backupOut = normalizePackage(rawBackup, "estavel", "main");
+        backupOut.id = isNonEmptyString(rawBackup.id) ? rawBackup.id.trim() : "estavel";
+        backupOut.role = "main";
+        backupOut.parentPackageId = null;
+        backupOut.schemaVersion = SCHEMA_VERSION;
+        payload.backupEstavel = backupOut;
+      }
+      const json = JSON.stringify(payload, null, 2);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filename = `${safeFilename(prj.projectId)}-${safeFilename(pkgOut.id)}-${todayStr()}.json`;
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setRuntimeNote(`Exportado: ${filename}`);
+    }
+    function importPayload(raw) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new Error("Conteúdo JSON inválido: esperado objeto de pacote ou envelope.");
+      }
+      const isEnvelope = raw.package && typeof raw.package === "object";
+      const rawPkg = isEnvelope ? raw.package : raw;
+      if (!rawPkg || typeof rawPkg !== "object" || !rawPkg.presets || !Array.isArray(rawPkg.levels)) {
+        throw new Error("O JSON não contém um pacote válido (presets e levels).");
+      }
+      leavePlayIfNeeded();
+      const prj = currentProject();
+      if (!prj) throw new Error("Nenhum projeto ativo.");
+      const imported = normalizePackage(cloneDeep(rawPkg), rawPkg.id || `import-${todayStr()}`, rawPkg.role === "lab" ? "lab" : "main");
+      const id = imported.id || `import-${todayStr()}`;
+      imported.id = id;
+      if (id === "estavel") { imported.role = "main"; imported.parentPackageId = null; }
+      imported.schemaVersion = SCHEMA_VERSION;
+      imported.updatedAt = todayStr();
+      prj.packages[id] = imported;
+      prj.activePackageId = id;
+      if (isEnvelope && raw.backupEstavel && typeof raw.backupEstavel === "object") {
+        const rawBackup = cloneDeep(raw.backupEstavel);
+        if (!isNonEmptyString(rawBackup.id)) rawBackup.id = "estavel";
+        const backup = normalizePackage(rawBackup, "estavel", "main");
+        backup.id = isNonEmptyString(rawBackup.id) ? rawBackup.id.trim() : "estavel";
+        backup.role = "main";
+        backup.schemaVersion = SCHEMA_VERSION;
+        backupEstavel = backup;
+        backupMeta = { sourceId: backup.id, at: timeNow(), imported: true };
+      } else {
+        backupEstavel = null;
+        backupMeta = null;
+      }
+      selection = { type: "level", id: imported.levels[0].id };
+      lastLevelId = selection.id;
+      undoStack = [];
+      runtimeNote = "";
+      saveStoreNow(`Pacote importado: ${id}`);
+      renderAll();
+      setRuntimeNote(backupEstavel ? `Importado ${id} + backupEstavel em memória` : `Importado ${id}`);
+    }
+    function onImportFileSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          importPayload(JSON.parse(String(reader.result)));
+        } catch (err) {
+          alert("Não foi possível importar o JSON:\n" + (err && err.message ? err.message : String(err)));
+        }
+      };
+      reader.onerror = () => alert("Falha ao ler o arquivo selecionado.");
+      reader.readAsText(file);
+    }
+
+    // --- Eventos ---
+    function bindEvents() {
+      $("projectSelect").addEventListener("change", (e) => switchProject(e.target.value));
+      $("btnNewProject").addEventListener("click", createNewProject);
+      $("btnUndo").addEventListener("click", (e) => { e.currentTarget.blur(); performUndo(); });
+      $("btnExport").addEventListener("click", (e) => { e.currentTarget.blur(); exportCurrentPackage(); });
+      $("btnImport").addEventListener("click", (e) => { e.currentTarget.blur(); leavePlayIfNeeded(); if (mode !== "play") renderAll(); $("fileInput").value = ""; $("fileInput").click(); });
+      $("fileInput").addEventListener("change", onImportFileSelected);
+      $("btnResetDemo").addEventListener("click", (e) => { e.currentTarget.blur(); resetDemo(); });
+      $("testPresetSelect").addEventListener("change", onTestPresetChange);
+      $("btnRestartPlay").addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        restartRun("Sandbox reiniciado (R)");
+        try { canvas.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      });
+      $("btnPlay").addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        if (mode === "play") stopTest("Teste encerrado — de volta ao editor");
+        else startTest();
+      });
+
+      $("pkgSelect").addEventListener("change", (e) => switchPackage(e.target.value));
+      $("btnClonePkg").addEventListener("click", cloneActivePackage);
+      $("btnPromotePkg").addEventListener("click", promoteActivePackage);
+      $("btnAddLevel").addEventListener("click", addLevel);
+
+      const bindListKeyboard = (el, attr, handler) => {
+        el.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          const item = e.target.closest(`[${attr}]`);
+          if (!item) return;
+          e.preventDefault();
+          handler(item.getAttribute(attr));
+        });
+      };
+      $("levelsList").addEventListener("click", (e) => {
+        const item = e.target.closest("[data-level-id]");
+        if (item) selectLevel(item.dataset.levelId);
+      });
+      bindListKeyboard($("levelsList"), "data-level-id", selectLevel);
+      $("playersList").addEventListener("click", (e) => {
+        const item = e.target.closest("[data-player-id]");
+        if (item) selectPlayer(item.dataset.playerId);
+      });
+      bindListKeyboard($("playersList"), "data-player-id", selectPlayer);
+      $("enemiesList").addEventListener("click", (e) => {
+        const item = e.target.closest("[data-enemy-id]");
+        if (item) selectEnemy(item.dataset.enemyId);
+      });
+      bindListKeyboard($("enemiesList"), "data-enemy-id", selectEnemy);
+      $("btnAddPlayer").addEventListener("click", addPlayerPreset);
+      $("btnClonePlayer").addEventListener("click", clonePlayerPreset);
+      $("btnAddEnemy").addEventListener("click", addEnemyPreset);
+      $("btnCloneEnemy").addEventListener("click", cloneEnemyPreset);
+
+      $("camMode").addEventListener("change", (e) => {
+        const lvl = currentLevel();
+        if (!lvl || mode === "play") return;
+        lvl.camera = CAMERA_MODES.includes(e.target.value) ? e.target.value : "follow";
+        saveStoreNow("Câmera atualizada");
+        renderInspector();
+      });
+      $("playerRef").addEventListener("change", (e) => {
+        const lvl = currentLevel(), pkg = currentPkg();
+        if (!lvl || !pkg || mode === "play") return;
+        const v = e.target.value;
+        if (v && pkg.presets.players[v]) {
+          lvl.playerPreset = v;
+          saveStoreNow("playerPreset atualizado");
+          renderAll();
+        }
+      });
+      $("btnAddCol").addEventListener("click", () => resizeLevelCols(8));
+      $("btnRemCol").addEventListener("click", () => resizeLevelCols(-8));
+      $("brushesBar").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-brush]");
+        if (!btn) return;
+        activeBrush = btn.dataset.brush;
+        updateBrushesUI();
+      });
+
+      canvas.addEventListener("pointerdown", onCanvasPointerDown);
+      canvas.addEventListener("pointermove", onCanvasPointerMove);
+      canvas.addEventListener("pointerup", onCanvasPointerEnd);
+      canvas.addEventListener("pointercancel", onCanvasPointerEnd);
+      canvas.addEventListener("lostpointercapture", onCanvasPointerEnd);
+
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+      window.addEventListener("blur", () => { keys = Object.create(null); isPainting = false; });
+      window.addEventListener("beforeunload", flushSave);
+      window.addEventListener("pagehide", flushSave);
+    }
+
+    // =====================================================================
+    // 4) SANDBOX RÁPIDO
+    // =====================================================================
+    function isSolidCell(t) {
+      return t === "#" || t === "~" || t === "?" || t === "X" || t === "=";
+    }
+    function tileAt(grid, c, r) {
+      if (!grid || r < 0 || r >= grid.length) return null;
+      const row = grid[r];
+      if (!row || c < 0 || c >= row.length) return null;
+      return row[c];
+    }
+
+    function getEffectivePreset(pkg, lvl) {
+      const players = (pkg && pkg.presets && pkg.presets.players) || {};
+      const hasOverride = Boolean(overridePresetId && players[overridePresetId]);
+      const officialValid = Boolean(lvl.playerPreset && players[lvl.playerPreset]);
+      const wantedId = hasOverride ? overridePresetId : (officialValid ? lvl.playerPreset : "");
+      const preset = players[wantedId] || Object.values(players)[0] || normalizePlayerPreset({}, "boneco-base");
+      return { preset, id: wantedId || preset.id, missing: !players[wantedId], overridden: hasOverride };
+    }
+
+    function buildSim() {
+      const pkg = currentPkg(), lvl = currentLevel();
+      if (!pkg || !lvl) return null;
+      const eff = getEffectivePreset(pkg, lvl);
+      const preset = eff.preset;
+      const grid = lvl.grid.map((row) => row.slice());
+      const rows = grid.length;
+      const cols = grid[0] ? grid[0].length : 0;
+      let spawn = null;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (grid[r][c] === "P") {
+            if (!spawn) spawn = { c, r };
+            grid[r][c] = ".";
+          }
+        }
+      }
+      if (!spawn) {
+        for (let r = rows - 2; r >= 0 && !spawn; r--) {
+          for (let c = 1; c < Math.min(cols - 1, 6); c++) {
+            if (!isSolidCell(grid[r] && grid[r][c])) { spawn = { c, r }; break; }
+          }
+        }
+        if (!spawn) spawn = { c: 0, r: Math.max(0, rows - 2) };
+      }
+      const pw = 22, ph = 26;
+      const player = {
+        x: spawn.c * TILE + (TILE - pw) / 2,
+        y: (spawn.r + 1) * TILE - ph,
+        w: pw, h: ph,
+        vx: 0, vy: 0,
+        onGround: false, onIce: false,
+        airLeft: Math.max(0, Math.round(finiteNum(preset.airJumps, 0))),
+        jumpHeld: false
+      };
+      const enemies = (pkg.presets && pkg.presets.enemies) || {};
+      const ghostCfg = enemies["fantasma-x"] || Object.values(enemies)[0] || { speed: 95, despawnOffscreen: true };
+      const maxCamX = Math.max(0, cols * TILE - VIEW_W);
+      let camX = 0;
+      if (lvl.camera === "follow") camX = clamp(player.x - VIEW_W * 0.35, 0, maxCamX);
+      return {
+        pkg, lvl, preset,
+        presetMissing: eff.missing,
+        presetId: eff.id,
+        overridden: eff.overridden,
+        grid, rows, cols, player,
+        ghostCfg: {
+          speed: Math.max(1, finiteNum(ghostCfg.speed, 95)),
+          despawnOffscreen: ghostCfg.despawnOffscreen !== false
+        },
+        ghosts: [],
+        camX, maxCamX,
+        stars: 0, bonusJumps: 0, completed: false
+      };
+    }
+
+    function restartRun(note) {
+      if (mode !== "play") return;
+      sim = buildSim();
+      keys = Object.create(null);
+      runtimeNote = note || "Sandbox reiniciado";
+      renderFooter();
+      draw();
+    }
+
+    function interactTile(c, r, s) {
+      const grid = s.grid;
+      const t = tileAt(grid, c, r);
+      if (!t) return;
+      if (t === "~") {
+        grid[r][c] = ".";
+        return;
+      }
+      if (t === "?") {
+        grid[r][c] = "#";
+        if (Math.random() < 0.5) s.stars++;
+        else {
+          s.bonusJumps++;
+          s.player.airLeft = Math.max(0, s.player.airLeft) + 1;
+        }
+        return;
+      }
+      if (t === "X") {
+        grid[r][c] = "#";
+        const gs = 22;
+        s.ghosts.push({
+          x: c * TILE + (TILE - gs) / 2,
+          y: r * TILE + (TILE - gs) / 2,
+          w: gs, h: gs
+        });
+      }
+    }
+
+    function stepPhysics(dt) {
+      if (!sim || mode !== "play") return;
+      const s = sim;
+      const { grid, player, preset } = s;
+      const rows = s.rows, cols = s.cols;
+
+      const left = Boolean(keys["ArrowLeft"] || keys["KeyA"]);
+      const right = Boolean(keys["ArrowRight"] || keys["KeyD"]);
+      const jumpDown = Boolean(keys["Space"] || keys["ArrowUp"] || keys["KeyW"]);
+
+      // Movimento horizontal + atrito (gelo usa iceFriction)
+      if (left) player.vx -= 1800 * dt;
+      if (right) player.vx += 1800 * dt;
+      const friction = player.onIce ? preset.iceFriction : preset.friction;
+      player.vx *= Math.pow(clamp(friction, 0.1, 1), dt * 60);
+      const maxSpeed = Math.max(1, finiteNum(preset.speed, 220));
+      player.vx = clamp(player.vx, -maxSpeed, maxSpeed);
+      if (!left && !right && player.onGround && Math.abs(player.vx) < 5) player.vx = 0;
+
+      // Pulo / pulos extras / planador
+      if (jumpDown && !player.jumpHeld) {
+        if (player.onGround) {
+          player.vy = -Math.max(1, finiteNum(preset.jump, 470));
+          player.onGround = false;
+          player.onIce = false;
+        } else if (player.airLeft > 0) {
+          player.vy = -Math.max(1, finiteNum(preset.jump, 470)) * 0.92;
+          player.airLeft--;
+        }
+      }
+      player.jumpHeld = jumpDown;
+      const gravity = (preset.glide && player.vy > 0 && jumpDown) ? 380 : 1250;
+      player.vy += gravity * dt;
+      if (player.vy > 1300) player.vy = 1300;
+
+      // Movimento horizontal + colisão
+      player.x += player.vx * dt;
+      const worldW = cols * TILE;
+      if (player.x < 0) { player.x = 0; if (player.vx < 0) player.vx = 0; }
+      if (player.x + player.w > worldW) { player.x = worldW - player.w; if (player.vx > 0) player.vx = 0; }
+
+      const bounds = () => ({
+        cMin: Math.floor(player.x / TILE),
+        cMax: Math.floor((player.x + player.w - 0.001) / TILE),
+        rMin: Math.floor(player.y / TILE),
+        rMax: Math.floor((player.y + player.h - 0.001) / TILE)
+      });
+      let b = bounds();
+      if (player.vx > 0) {
+        outerRight:
+        for (let r = b.rMin; r <= b.rMax; r++) {
+          for (let c = b.cMax; c >= b.cMin; c--) {
+            const t = tileAt(grid, c, r);
+            if (!t || !isSolidCell(t)) continue;
+            if (t === "~" || t === "?" || t === "X") interactTile(c, r, s);
+            const after = tileAt(grid, c, r);
+            if (after && isSolidCell(after)) {
+              player.x = c * TILE - player.w - 0.001;
+              player.vx = 0;
+              break outerRight;
+            }
+          }
+        }
+      } else if (player.vx < 0) {
+        outerLeft:
+        for (let r = b.rMin; r <= b.rMax; r++) {
+          for (let c = b.cMin; c <= b.cMax; c++) {
+            const t = tileAt(grid, c, r);
+            if (!t || !isSolidCell(t)) continue;
+            if (t === "~" || t === "?" || t === "X") interactTile(c, r, s);
+            const after = tileAt(grid, c, r);
+            if (after && isSolidCell(after)) {
+              player.x = (c + 1) * TILE + 0.001;
+              player.vx = 0;
+              break outerLeft;
+            }
+          }
+        }
+      }
+
+      // Movimento vertical + colisão
+      player.y += player.vy * dt;
+      b = bounds();
+      let landed = false, landedIce = false;
+      if (player.vy >= 0) {
+        outerDown:
+        for (let r = b.rMin; r <= b.rMax; r++) {
+          let solidHere = false, iceHere = false;
+          for (let c = b.cMin; c <= b.cMax; c++) {
+            const t = tileAt(grid, c, r);
+            if (!t || !isSolidCell(t)) continue;
+            solidHere = true;
+            if (t === "=") iceHere = true;
+          }
+          if (solidHere) {
+            player.y = r * TILE - player.h - 0.001;
+            player.vy = 0;
+            landed = true;
+            landedIce = iceHere;
+            break outerDown;
+          }
+        }
+      } else {
+        outerUp:
+        for (let r = b.rMax; r >= b.rMin; r--) {
+          for (let c = b.cMin; c <= b.cMax; c++) {
+            const t = tileAt(grid, c, r);
+            if (!t || !isSolidCell(t)) continue;
+            if (t === "~" || t === "?" || t === "X") interactTile(c, r, s);
+            const after = tileAt(grid, c, r);
+            if (after && isSolidCell(after)) {
+              player.y = (r + 1) * TILE + 0.001;
+              player.vy = 0;
+              break outerUp;
+            }
+          }
+        }
+      }
+      if (landed) {
+        player.onGround = true;
+        player.onIce = landedIce;
+        player.airLeft = Math.max(0, Math.round(finiteNum(preset.airJumps, 0)));
+      } else {
+        player.onGround = false;
+        player.onIce = false;
+      }
+
+      // Estrelas e saída
+      const c0 = Math.floor(player.x / TILE);
+      const c1 = Math.floor((player.x + player.w - 0.001) / TILE);
+      const r0 = Math.floor(player.y / TILE);
+      const r1 = Math.floor((player.y + player.h - 0.001) / TILE);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const t = tileAt(grid, c, r);
+          if (t === "S") { grid[r][c] = "."; s.stars++; }
+          else if (t === "G") {
+            s.completed = true;
+            stopTest("Fase concluída no sandbox! De volta ao editor.");
+            return;
+          }
+        }
+      }
+
+      // Queda fora do mundo
+      if (player.y > rows * TILE + 120) {
+        restartRun("Você caiu — sandbox reiniciado");
+        return;
+      }
+
+      // Fantasmas (X): perseguem o jogador e podem sumir fora da tela
+      const playerCx = player.x + player.w / 2, playerCy = player.y + player.h / 2;
+      const ghostSpeed = Math.max(1, finiteNum(s.ghostCfg.speed, 95));
+      const nextGhosts = [];
+      for (const g of s.ghosts) {
+        const gcx = g.x + g.w / 2, gcy = g.y + g.h / 2;
+        const dx = playerCx - gcx, dy = playerCy - gcy;
+        const dist = Math.hypot(dx, dy) || 1;
+        g.x += (dx / dist) * ghostSpeed * dt;
+        g.y += (dy / dist) * ghostSpeed * dt;
+        const ncx = g.x + g.w / 2, ncy = g.y + g.h / 2;
+        if (Math.hypot(playerCx - ncx, playerCy - ncy) < 20) {
+          restartRun("Fantasma encostou — sandbox reiniciado");
+          return;
+        }
+        if (s.ghostCfg.despawnOffscreen) {
+          const margin = 48;
+          if (g.x + g.w < s.camX - margin || g.x > s.camX + VIEW_W + margin || g.y + g.h < -margin || g.y > VIEW_H + margin) continue;
+        }
+        nextGhosts.push(g);
+      }
+      s.ghosts = nextGhosts;
+
+      // Câmera com clamping (follow / fixed / auto)
+      if (s.lvl.camera === "auto") {
+        s.camX = clamp(s.camX + 65 * dt, 0, s.maxCamX);
+      } else if (s.lvl.camera === "follow") {
+        s.camX = clamp(player.x + player.w / 2 - VIEW_W * 0.35, 0, s.maxCamX);
+      } else {
+        s.camX = 0;
+      }
+    }
+
+    function stepPlay(dt) {
+      if (!sim || mode !== "play" || sim.completed) return;
+      const steps = Math.max(1, Math.ceil(dt / 0.016));
+      const sub = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        if (mode !== "play" || !sim) break;
+        stepPhysics(sub);
+        if (sim && sim.completed) break;
+      }
+    }
+
+    function drawGridTiles(grid, camX, viewW) {
+      if (!grid || !grid.length) return;
+      const rows = grid.length;
+      const cols = grid[0] ? grid[0].length : 0;
+      const cStart = Math.max(0, Math.floor(camX / TILE) - 1);
+      const cEnd = Math.min(cols - 1, Math.ceil((camX + viewW) / TILE));
+      for (let r = 0; r < rows; r++) {
+        for (let c = cStart; c <= cEnd; c++) {
+          const t = grid[r][c];
+          const x = c * TILE, y = r * TILE;
+          ctx.strokeStyle = "#1b2433";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+          if (!t || t === ".") continue;
+          const style = TILE_STYLES[t];
+          if (!style) continue;
+          ctx.fillStyle = style.fill;
+          ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+          if (t === "#") {
+            ctx.fillStyle = "rgba(255, 255, 255, .08)";
+            ctx.fillRect(x + 4, y + 4, TILE - 8, 5);
+            ctx.fillStyle = "rgba(0, 0, 0, .16)";
+            ctx.fillRect(x + 4, y + TILE - 12, TILE - 8, 3);
+          } else if (style.text) {
+            ctx.fillStyle = style.textColor;
+            ctx.font = "bold 15px ui-monospace, Consolas, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(style.text, x + TILE / 2, y + TILE / 2 + 1);
+            ctx.textAlign = "left";
+            ctx.textBaseline = "alphabetic";
+          }
+        }
+      }
+    }
+
+    function drawEdit() {
+      const lvl = currentLevel();
+      if (!lvl) return;
+      const w = lvl.cols * TILE, h = lvl.rows * TILE;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#0f141d";
+      ctx.fillRect(0, 0, w, h);
+      drawGridTiles(lvl.grid, 0, w);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, Math.max(0, w - 2), Math.max(0, h - 2));
+    }
+
+    function drawPlay() {
+      if (!sim) return;
+      if (canvas.width !== VIEW_W) canvas.width = VIEW_W;
+      if (canvas.height !== VIEW_H) canvas.height = VIEW_H;
+      const s = sim;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#0b1220";
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+      const camX = Math.round(s.camX);
+      ctx.save();
+      ctx.translate(-camX, 0);
+      drawGridTiles(s.grid, camX, VIEW_W);
+
+      const p = s.player;
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#082f49";
+      ctx.fillRect(p.x + 5, p.y + 8, 4, 4);
+      ctx.fillRect(p.x + 13, p.y + 8, 4, 4);
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+
+      for (const g of s.ghosts) {
+        ctx.fillStyle = "#e11d48";
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.fillStyle = "#fecdd3";
+        ctx.fillRect(g.x + 4, g.y + 6, 4, 4);
+        ctx.fillRect(g.x + 13, g.y + 6, 4, 4);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(8, 12, 20, .80)";
+      ctx.fillRect(0, 0, VIEW_W, 30);
+      ctx.fillStyle = "#e6ebf2";
+      ctx.font = "12px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const presetLabel = `${s.preset.name || s.preset.id}${s.overridden ? " [override]" : ""}`;
+      const leftText = `${s.pkg.id} (${s.pkg.role}) · ${presetLabel} · cam:${s.lvl.camera} · ★ ${s.stars} · fantasmas ${s.ghosts.length}`;
+      ctx.fillText(leftText, 10, 16, 585);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#93a0b5";
+      ctx.fillText("R reiniciar · ESC editar", VIEW_W - 10, 16);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    }
+
+    function draw() {
+      if (mode === "play" && sim) { drawPlay(); return; }
+      if (selection.type === "level") drawEdit();
+    }
+
+    // =====================================================================
+    // 5) BOOTSTRAP
+    // =====================================================================
+    function init() {
+      buildBrushesBar();
+      bindEvents();
+      const pkg = currentPkg();
+      selection = { type: "level", id: pkg ? pkg.levels[0].id : "" };
+      lastLevelId = selection.id;
+      autoSaveNote = "Sessão carregada";
+      lastSavedAt = timeNow();
+      renderAll();
+
+      let lastFrame = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+        lastFrame = now;
+        if (mode === "play" && sim) {
+          stepPlay(dt);
+          if (mode === "play" && sim) draw();
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    init();
+  </script>
+</body>
+</html>
